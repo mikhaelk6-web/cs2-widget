@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e1f0c">
+<meta name="mobile-web-app-capable" content="yes">
+<title>CS2 Skins</title>
+<style>
+  :root {
+    --bg: #a9adb4; --c1: #b9832e; --c2: #6e4a1c; --side: rgba(255,255,255,.18);
+    --text: #fff; --muted: rgba(255,255,255,.75); --accent: #ffd27a;
+    --dot: rgba(255,255,255,.35); --up: #9be39b; --down: #ffaaa0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171c; --c1: #5a3c17; --c2: #2e1f0c; --side: rgba(255,255,255,.08); color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
+  }
+  .widget {
+    width: 100%; max-width: 560px; min-height: 250px; position: relative;
+    border-radius: 28px; padding: 18px 18px 40px;
+    background: linear-gradient(135deg, var(--c1), var(--c2));
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px;
+  }
+  .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .name { font-size: 15px; font-weight: 600; line-height: 1.2; margin-top: 10px; overflow-wrap: anywhere; }
+  .wear { display: inline-block; align-self: flex-start; margin-top: 6px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.25); }
+  .head { display: flex; gap: 12px; align-items: center; margin-top: 10px; min-width: 0; }
+  .head .name { margin-top: 0; }
+  .thumb { width: 64px; height: 64px; flex: none; border-radius: 16px; background: var(--side); display: grid; place-items: center; font-size: 28px; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .side-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .side-row .thumb { width: 36px; height: 36px; border-radius: 10px; font-size: 16px; }
+  .price { margin-top: auto; padding-top: 10px; font-size: clamp(26px, 7vw, 36px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .change { font-size: 12px; margin-top: 2px; color: var(--accent); }
+  .change.up { color: var(--up); } .change.down { color: var(--down); }
+  .spark { width: 100%; height: 40px; display: block; margin-top: 8px; }
+  .spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .spark-label { font-size: 10px; color: var(--muted); }
+  .side { background: var(--side); border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .side-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-price { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dots { position: absolute; left: 22px; bottom: 16px; display: flex; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dot); border: 0; padding: 0; cursor: pointer; }
+  .dot[aria-current="true"] { background: #fff; }
+  .updated { position: absolute; right: 18px; bottom: 14px; font-size: 10px; color: var(--muted); }
+  .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="widget" id="widget" aria-live="polite">
+    <div class="empty" id="empty">Загрузка…</div>
+  </div>
+
+<script>
+  var REFRESH_MS = 30 * 60 * 1000;
+  var data = null, current = 0;
+  var widget = document.getElementById("widget");
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function fmt(n) { return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function split(full) {
+    var m = full.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    return m ? { name: m[1], wear: m[2] } : { name: full, wear: "" };
+  }
+  function thumb(full) {
+    var box = el("div", "thumb");
+    var url = data && data.icons && data.icons[full];
+    if (url && (url.indexOf("https://") === 0 || url.indexOf("data:image/") === 0)) {
+      var img = document.createElement("img");
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = function () { box.textContent = "\uD83D\uDD2B"; };
+      img.src = url;
+      box.appendChild(img);
+    } else {
+      box.textContent = "\uD83D\uDD2B";
+    }
+    return box;
+  }
+  function sparkPoints(pts) {
+    var vals = pts.map(function (p) { return p[1]; });
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals), span = (max - min) || 1;
+    return vals.map(function (v, i) {
+      var x = vals.length > 1 ? (i / (vals.length - 1)) * 200 : 100;
+      return x.toFixed(1) + "," + (38 - ((v - min) / span) * 34).toFixed(1);
+    }).join(" ");
+  }
+
+  function render() {
+    widget.textContent = "";
+    var names = data ? Object.keys(data.skins).filter(function (k) { return data.skins[k].length; }) : [];
+    if (!names.length) {
+      widget.appendChild(el("div", "empty", "Данных пока нет. Дождись первого обновления цен."));
+      return;
+    }
+    if (current >= names.length) current = 0;
+    var full = names[current], pts = data.skins[full];
+    var last = pts[pts.length - 1][1], first = pts[0][1];
+    var pct = (last - first) / first * 100;
+    var s = split(full);
+
+    var main = el("section", "main");
+    main.appendChild(el("div", "label", "Главный скин"));
+    var head = el("div", "head");
+    head.appendChild(thumb(full));
+    var info = el("div");
+    info.style.minWidth = "0";
+    info.appendChild(el("div", "name", s.name));
+    if (s.wear) info.appendChild(el("span", "wear", s.wear));
+    head.appendChild(info);
+    main.appendChild(head);
+    main.appendChild(el("div", "price", fmt(last)));
+    main.appendChild(el("div", "change " + (pct >= 0 ? "up" : "down"),
+      (pct >= 0 ? "▲ " : "▼ ") + Math.abs(pct).toFixed(1) + "% за 24 ч"));
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "spark");
+    svg.setAttribute("viewBox", "0 0 200 40");
+    svg.setAttribute("preserveAspectRatio", "none");
+    var line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    line.setAttribute("points", sparkPoints(pts));
+    svg.appendChild(line);
+    main.appendChild(svg);
+    main.appendChild(el("div", "spark-label", "за 24 ч"));
+    widget.appendChild(main);
+
+    var side = el("aside", "side");
+    side.appendChild(el("div", "label", "Дальше"));
+    for (var k = 1; k <= Math.min(2, names.length - 1); k++) {
+      var nf = names[(current + k) % names.length], np = data.skins[nf];
+      var row = el("div", "side-row");
+      row.appendChild(thumb(nf));
+      var item = el("div");
+      item.style.minWidth = "0";
+      item.appendChild(el("div", "side-name", split(nf).name));
+      item.appendChild(el("div", "side-price", fmt(np[np.length - 1][1])));
+      row.appendChild(item);
+      side.appendChild(row);
+    }
+    widget.appendChild(side);
+
+    var dots = el("div", "dots");
+    names.forEach(function (_, i) {
+      var b = el("button", "dot");
+      b.setAttribute("aria-label", "Скин " + (i + 1));
+      b.setAttribute("aria-current", String(i === current));
+      b.addEventListener("click", function () { current = i; render(); });
+      dots.appendChild(b);
+    });
+    widget.appendChild(dots);
+
+    var t = new Date(data.updated * 1000);
+    widget.appendChild(el("div", "updated", "обновлено: " +
+      t.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })));
+  }
+
+  function load() {
+    fetch("prices.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { data = d; render(); })
+      .catch(function () {
+        if (!data) {
+          widget.textContent = "";
+          widget.appendChild(el("div", "empty", "Не удалось загрузить prices.json"));
+        }
+      });
+  }
+  load();
+  setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
